@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Superstar Academy Link Generator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+      body {
+        font-family: 'Inter', sans-serif;
+      }
+      .loader {
+        border: 2px solid rgba(255,255,255,0.3);
+        border-radius: 50%;
+        border-top: 2px solid white;
+        width: 16px;
+        height: 16px;
+        animation: spin 1s linear infinite;
+        display: inline-block;
+      }
+      @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+      
+      /* Animation for field updates */
+      @keyframes flash-green {
+        0% { border-color: #22c55e; box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.2); }
+        100% { border-color: #cbd5e1; box-shadow: none; }
+      }
+      .updated-field {
+        animation: flash-green 1s ease-out;
+      }
+    </style>
+    <!-- We keep the importmap for potential future use, but the app is now resilient without it -->
+    <script type="importmap">
+    {
+      "imports": {
+        "@google/genai": "https://esm.sh/@google/genai@^1.40.0"
+      }
+    }
+    </script>
+<link rel="stylesheet" href="/index.css">
+</head>
+<body class="bg-gray-50 text-slate-900 min-h-screen flex flex-col">
+
+    <!-- Header -->
+    <header class="bg-gradient-to-r from-slate-900 to-slate-800 text-white p-6 shadow-lg">
+        <div class="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="bg-amber-500 p-2 rounded-lg">
+                    <i data-lucide="clipboard" class="h-6 w-6 text-slate-900"></i>
+                </div>
+                <div>
+                    <h1 class="text-2xl font-bold tracking-tight text-white">The Superstar Academy</h1>
+                    <p class="text-amber-400 text-sm font-medium">Professional Link Generator</p>
+                </div>
+            </div>
+            <div class="text-xs text-slate-400 max-w-xs text-right hidden md:block">
+                Supports Google Meet invites & unstructured text.
+                <br />Powered by Intelligent Auto-Parse.
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-1 max-w-6xl mx-auto w-full p-4 md:p-6 gap-8 grid grid-cols-1 lg:grid-cols-2">
+        
+        <!-- Left Column: Input & Controls -->
+        <div class="space-y-6">
+            
+            <!-- Step 1: Raw Input -->
+            <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="text-lg font-semibold text-slate-800 flex items-center gap-2">
+                        <i data-lucide="calendar" class="w-5 h-5 text-amber-600"></i>
+                        Step 1: Paste Invitation
+                    </h2>
+                </div>
+                <textarea 
+                    id="rawInput"
+                    class="w-full h-32 p-3 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none resize-none placeholder:text-slate-400"
+                    placeholder="Paste the raw Google Meet invitation text here... (e.g. 'February 9, 2026... Video call link...')"
+                ></textarea>
+                <div class="mt-3 flex justify-end">
+                    <button id="parseBtn" class="px-4 py-2 rounded-lg font-medium transition-all duration-200 flex items-center justify-center gap-2 bg-gradient-to-r from-amber-500 to-amber-600 text-white hover:from-amber-600 hover:to-amber-700 shadow-md disabled:opacity-50 disabled:cursor-not-allowed">
+                        <i data-lucide="wand-2" class="w-4 h-4"></i>
+                        Force Auto-Fill
+                    </button>
+                </div>
+            </section>
+
+            <!-- Step 2: Edit Details -->
+            <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 space-y-4">
+                <h2 class="text-lg font-semibold text-slate-800 flex items-center gap-2 mb-4 border-b pb-2">
+                    <i data-lucide="users" class="w-5 h-5 text-amber-600"></i>
+                    Step 2: Edit Information
+                </h2>
+
+                <!-- Topic & Day -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Webinar Day</label>
+                        <select id="dayOfWeek" class="w-full p-2 text-sm border border-slate-300 rounded-md focus:ring-amber-500 focus:border-amber-500">
+                            <option value="Sunday">Sunday</option>
+                            <option value="Monday">Monday</option>
+                            <option value="Tuesday">Tuesday</option>
+                            <option value="Wednesday" selected>Wednesday</option>
+                            <option value="Thursday">Thursday</option>
+                            <option value="Friday">Friday</option>
+                            <option value="Saturday">Saturday</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Topic</label>
+                        <input id="topic" type="text" class="w-full p-2 text-sm border border-slate-300 rounded-md focus:ring-amber-500 focus:border-amber-500" value="Success Roadmap" />
+                    </div>
+                </div>
+
+                <!-- Date & Time -->
+                <div class="grid grid-cols-1 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Date & Time String</label>
+                        <input id="date" type="text" placeholder="February 10, 2026" class="w-full p-2 text-sm border border-slate-300 rounded-md mb-2 focus:ring-amber-500 focus:border-amber-500" />
+                        <input id="timeRange" type="text" placeholder="9:00 – 10:00pm UTC" class="w-full p-2 text-sm border border-slate-300 rounded-md focus:ring-amber-500 focus:border-amber-500" />
+                    </div>
+                </div>
+
+                <!-- Meeting Link -->
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 uppercase mb-1 flex items-center gap-1">
+                        <i data-lucide="link" class="w-3 h-3"></i> Meeting Link
+                    </label>
+                    <input id="meetingLink" type="text" class="w-full p-2 text-sm border border-slate-300 rounded-md focus:ring-amber-500 focus:border-amber-500 text-blue-600 underline" placeholder="https://meet.google.com/..." />
+                </div>
+
+                <!-- Hosts & Speakers -->
+                <div class="pt-4 border-t border-slate-100">
+                    <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Host</label>
+                    <input id="host" class="w-full p-2 text-sm border border-slate-300 rounded-md mb-3 focus:ring-amber-500 focus:border-amber-500" value="Sathi aktaria ( Trainer Of The Superstar Academy )" />
+                    
+                    <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Speaker</label>
+                    <input id="speaker" class="w-full p-2 text-sm border border-slate-300 rounded-md mb-3 focus:ring-amber-500 focus:border-amber-500" value="Mr.Juwel Rana, Assistant Manager Of FLP & Co Founder Of The Superstar Academy" />
+
+                    <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Co-Hosts</label>
+                    <textarea id="coHosts" rows="5" class="w-full p-2 text-xs border border-slate-300 rounded-md bg-slate-50 focus:ring-amber-500 focus:border-amber-500">At Asma Akter (Supervisor)
+Aysa siddika (Assistant supervisor)
+Ms.Umme Umaia( supervisor)
+Ms.Ruth Chowdhury (Assistant supervisor)
+Ms.Maymuna (Assistant supervisor)</textarea>
+                </div>
+            </section>
+        </div>
+
+        <!-- Right Column: Preview -->
+        <div class="flex flex-col h-full">
+            <div class="sticky top-6">
+                <div class="bg-white rounded-xl shadow-lg border border-amber-100 overflow-hidden flex flex-col h-full">
+                    <div class="bg-amber-500 p-3 flex justify-between items-center text-white">
+                        <h3 class="font-semibold flex items-center gap-2">
+                            <i data-lucide="alert-triangle" class="w-4 h-4 fill-white text-amber-600"></i>
+                            Live Preview
+                        </h3>
+                        <span class="text-xs bg-amber-600 px-2 py-1 rounded-full">Ready to send</span>
+                    </div>
+                    
+                    <div class="p-6 bg-slate-50 flex-grow">
+                        <pre id="previewOutput" class="whitespace-pre-wrap font-sans text-sm text-slate-800 leading-relaxed bg-white p-6 rounded-lg border border-slate-200 shadow-inner"></pre>
+                    </div>
+
+                    <div class="p-4 bg-white border-t border-slate-200 flex flex-col gap-2">
+                        <button id="copyBtn" class="w-full py-3 text-lg px-4 rounded-lg font-medium transition-all duration-200 flex items-center justify-center gap-2 bg-gradient-to-r from-amber-500 to-amber-600 text-white hover:from-amber-600 hover:to-amber-700 shadow-md">
+                            <i data-lucide="copy" class="w-5 h-5"></i> Copy Message
+                        </button>
+                        <p class="text-center text-xs text-slate-400">
+                            Format automatically corrected for professionalism.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- App Logic -->
+    <script type="module">
+        import { GoogleGenAI, Type } from "@google/genai";
+
+        // --- Configuration ---
+        // If empty, we use Regex fallback silently.
+        const API_KEY = (typeof process !== 'undefined' && process.env && process.env.API_KEY) ? process.env.API_KEY : '';
+
+        // --- DOM Elements ---
+        const els = {
+            rawInput: document.getElementById('rawInput'),
+            parseBtn: document.getElementById('parseBtn'),
+            dayOfWeek: document.getElementById('dayOfWeek'),
+            topic: document.getElementById('topic'),
+            date: document.getElementById('date'),
+            timeRange: document.getElementById('timeRange'),
+            meetingLink: document.getElementById('meetingLink'),
+            host: document.getElementById('host'),
+            speaker: document.getElementById('speaker'),
+            coHosts: document.getElementById('coHosts'),
+            previewOutput: document.getElementById('previewOutput'),
+            copyBtn: document.getElementById('copyBtn')
+        };
+
+        // --- Helper: Parsing Logic without AI (Regex) ---
+        function parseWithRegex(text) {
+            const result = {};
+
+            // 1. Link (Standard Google Meet)
+            // Updated to be more permissive with case and allow query params
+            const linkMatch = text.match(/https?:\/\/meet\.google\.com\/[a-zA-Z0-9-]+/);
+            if (linkMatch) result.meetingLink = linkMatch[0];
+
+            // 2. Time Range (e.g. 12:00 – 1:00am or 6:00 – 7:00pm)
+            // Matches: digit:digit - digit:digit am/pm
+            const timeMatch = text.match(/\d{1,2}:\d{2}\s*[–-]\s*\d{1,2}:\d{2}(?:am|pm)?/i);
+            if (timeMatch) {
+                result.timeRange = timeMatch[0];
+                // Check if text has Time Zone info near it
+                if (text.toLowerCase().includes('utc')) {
+                    result.timeRange += ' UTC';
+                }
+            }
+
+            // 3. Date (e.g. Tuesday, February 10 or February 10, 2026)
+            // Matches: Month Day, Year OR Month Day
+            const monthNames = "January|February|March|April|May|June|July|August|September|October|November|December";
+            const dateRegex = new RegExp(`(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)?,?\\s*(${monthNames})\\s+\\d{1,2}(?:,\\s+\\d{4})?`, 'i');
+            
+            const dateMatch = text.match(dateRegex);
+            if (dateMatch) {
+                // If the regex captured the full string like "Tuesday, February 10"
+                result.date = dateMatch[0].trim();
+                if (result.date.endsWith(',')) result.date = result.date.slice(0, -1);
+
+                // Try to infer Day of Week
+                const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+                // Check if day is explicitly in the string
+                const dayMatch = result.date.match(/Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday/i);
+                if (dayMatch) {
+                    // Normalize case (e.g. tuesday -> Tuesday)
+                    const d = dayMatch[0];
+                    result.dayOfWeek = d.charAt(0).toUpperCase() + d.slice(1).toLowerCase();
+                } else {
+                    // Try to construct a JS Date object to figure out the day
+                    // Append current year if missing
+                    let dateStrForParse = result.date;
+                    if (!dateStrForParse.match(/\d{4}/)) {
+                        dateStrForParse += `, ${new Date().getFullYear()}`;
+                    }
+                    const dObj = new Date(dateStrForParse);
+                    if (!isNaN(dObj.getTime())) {
+                        result.dayOfWeek = days[dObj.getDay()];
+                    }
+                }
+            }
+            
+            return result;
+        }
+
+        // --- Core Functions ---
+        function updatePreview() {
+            const day = els.dayOfWeek.value.toUpperCase();
+            const host = els.host.value;
+            const coHosts = els.coHosts.value;
+            const speaker = els.speaker.value;
+            const topic = els.topic.value;
+            const date = els.date.value;
+            const time = els.timeRange.value;
+            const link = els.meetingLink.value;
+
+            const text = `HELLO EVERYONE WELCOME TO ${day} BLOCKBUSTER WEBINAR
+
+🔥 SURPRISE 🔥
+A special session is being conducted LIVE by The Superstar Academy
+
+🎤 Host
+${host}
+
+🤝 Co- Host:
+${coHosts}
+
+🗣️ Speaker:${speaker}
+
+🚀 ${topic}
+
+📅 ${date}
+⏰ ${time}
+
+🔗 Google Meet joining info
+Important Meeting link: ${link}
+
+⚠️ Participate On Time & Enjoy This Session
+🔒 SESSION WILL BE LOCKED IN 10 MINUTES AFTER STARTING`;
+
+            els.previewOutput.textContent = text;
+        }
+
+        // Helper to visually show a field updated
+        function flashField(element) {
+            element.classList.remove('updated-field');
+            void element.offsetWidth; // trigger reflow
+            element.classList.add('updated-field');
+        }
+
+        async function handleParse() {
+            const rawText = els.rawInput.value;
+            if (!rawText.trim()) return;
+
+            // UI Loading State
+            const originalBtnContent = els.parseBtn.innerHTML;
+            els.parseBtn.disabled = true;
+            els.parseBtn.innerHTML = `<span class="loader mr-2"></span> Processing...`;
+
+            // 1. Run Regex Parsing (Robust Fallback)
+            const regexData = parseWithRegex(rawText);
+            
+            // Apply Regex Results immediately (Overwrite existing)
+            if (regexData.meetingLink) { els.meetingLink.value = regexData.meetingLink; flashField(els.meetingLink); }
+            if (regexData.date) { els.date.value = regexData.date; flashField(els.date); }
+            if (regexData.timeRange) { els.timeRange.value = regexData.timeRange; flashField(els.timeRange); }
+            if (regexData.dayOfWeek) { els.dayOfWeek.value = regexData.dayOfWeek; flashField(els.dayOfWeek); }
+            
+            updatePreview();
+
+            // 2. Try AI Parsing if API Key exists
+            if (API_KEY && API_KEY !== '' && API_KEY !== 'YOUR_API_KEY_HERE') {
+                try {
+                    const ai = new GoogleGenAI({ apiKey: API_KEY });
+                    const schema = {
+                        type: Type.OBJECT,
+                        properties: {
+                            dayOfWeek: { type: Type.STRING },
+                            date: { type: Type.STRING },
+                            timeRange: { type: Type.STRING },
+                            meetingLink: { type: Type.STRING },
+                            topic: { type: Type.STRING },
+                        },
+                    };
+                    const response = await ai.models.generateContent({
+                        model: "gemini-3-flash-preview",
+                        contents: `Extract meeting details. Raw: "${rawText}"`,
+                        config: { responseMimeType: "application/json", responseSchema: schema },
+                    });
+                    const data = JSON.parse(response.text);
+                    if (data.dayOfWeek) els.dayOfWeek.value = data.dayOfWeek;
+                    if (data.date) els.date.value = data.date;
+                    if (data.timeRange) els.timeRange.value = data.timeRange;
+                    if (data.meetingLink) els.meetingLink.value = data.meetingLink;
+                    if (data.topic) els.topic.value = data.topic;
+                    updatePreview();
+                } catch (error) {
+                    console.warn("AI parsing failed, relying on regex:", error);
+                }
+            } 
+            
+            els.parseBtn.disabled = false;
+            els.parseBtn.innerHTML = originalBtnContent;
+            lucide.createIcons();
+        }
+
+        function handleCopy() {
+            navigator.clipboard.writeText(els.previewOutput.textContent).then(() => {
+                const originalText = els.copyBtn.innerHTML;
+                els.copyBtn.innerHTML = `<i data-lucide="check" class="w-5 h-5"></i> Copied!`;
+                lucide.createIcons();
+                setTimeout(() => {
+                    els.copyBtn.innerHTML = originalText;
+                    lucide.createIcons();
+                }, 2000);
+            });
+        }
+
+        // --- Event Listeners ---
+        els.parseBtn.addEventListener('click', handleParse);
+        els.copyBtn.addEventListener('click', handleCopy);
+        
+        // AUTO-PARSE ON PASTE/INPUT
+        els.rawInput.addEventListener('input', () => {
+            const rawText = els.rawInput.value;
+            const regexData = parseWithRegex(rawText);
+            
+            // KEY CHANGE: Removed !value checks. If regex finds a match, we update the field.
+            // This ensures that pasting a new invite overwrites the old one.
+            if (regexData.meetingLink && regexData.meetingLink !== els.meetingLink.value) { 
+                els.meetingLink.value = regexData.meetingLink; 
+                flashField(els.meetingLink); 
+            }
+            if (regexData.date && regexData.date !== els.date.value) { 
+                els.date.value = regexData.date; 
+                flashField(els.date); 
+            }
+            if (regexData.timeRange && regexData.timeRange !== els.timeRange.value) { 
+                els.timeRange.value = regexData.timeRange; 
+                flashField(els.timeRange); 
+            }
+            if (regexData.dayOfWeek && regexData.dayOfWeek !== els.dayOfWeek.value) { 
+                els.dayOfWeek.value = regexData.dayOfWeek; 
+                flashField(els.dayOfWeek); 
+            }
+            
+            updatePreview();
+        });
+
+        // Add input listeners to all fields for real-time preview
+        [els.dayOfWeek, els.topic, els.date, els.timeRange, els.meetingLink, els.host, els.speaker, els.coHosts].forEach(el => {
+            el.addEventListener('input', updatePreview);
+        });
+
+        // Initialize
+        lucide.createIcons();
+        updatePreview();
+
+    </script>
+<script type="module" src="/index.tsx"></script>
+</body>
+</html>
